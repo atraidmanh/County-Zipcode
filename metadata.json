@@ -1,0 +1,7 @@
+{
+  "name": "US Address Locator",
+  "description": "An application to find the county and ZIP code for any US address using Gemini with Google Maps and Search grounding for up-to-date, accurate information.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}
