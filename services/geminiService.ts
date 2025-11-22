@@ -1,100 +1,84 @@
-import { GoogleGenAI } from "@google/genai";
 import type { UserLocation, SearchResult, GroundingSource } from '../types';
 
-const API_KEY = process.env.API_KEY;
-
-if (!API_KEY) {
-  throw new Error("API_KEY environment variable not set");
-}
-
-const ai = new GoogleGenAI({ apiKey: API_KEY });
-
-const cleanJsonString = (str: string): string => {
-  const cleaned = str.replace(/```json/g, '').replace(/```/g, '');
-  return cleaned.trim();
-};
-
-
+/**
+ * Mock implementation of address info fetching.
+ * Parses the input string using simple heuristics and returns mock data.
+ */
 export const fetchAddressInfo = async (addressInput: string, userLocation: UserLocation | null): Promise<{ results: SearchResult[], sources: GroundingSource[] }> => {
-  const model = "gemini-2.5-flash";
-  
-  const prompt = `
-    You are an expert US address validation and information retrieval system.
-    The following text contains one or more US addresses, potentially separated by newlines, commas, or semicolons.
-    First, identify each distinct address from the text. Then, for each identified address:
-    1. Validate and standardize it.
-    2. If the address is valid, provide its full details including standardized street address, city, state, ZIP code, and county.
-    3. If an address is invalid or cannot be found, indicate this with an error message.
+  // Simulate network delay
+  await new Promise(resolve => setTimeout(resolve, 800));
 
-    Address Text:
-    "${addressInput}"
+  const lines = addressInput.split(/[\n;]+/).map(line => line.trim()).filter(line => line.length > 0);
 
-    Respond ONLY with a single valid JSON array in the following format. Each object in the array must correspond to an address you identified from the input text.
-
-    [
-      {
-        "originalAddress": "The original address string as you identified it from the input",
-        "addressInfo": {
-          "streetAddress": "string (standardized)",
-          "city": "string",
-          "state": "string",
-          "zipCode": "string",
-          "county": "string"
-        },
-        "error": null
-      },
-      {
-        "originalAddress": "An invalid address from the list",
-        "addressInfo": null,
-        "error": "A brief explanation why it's invalid (e.g., 'Address not found or invalid')."
-      }
-    ]
-  `;
-
-  try {
-    const response = await ai.models.generateContent({
-      model: model,
-      contents: prompt,
-      config: {
-        tools: [{ googleMaps: {} }, { googleSearch: {} }],
-        ...(userLocation && {
-          toolConfig: {
-            retrievalConfig: {
-              latLng: {
-                latitude: userLocation.latitude,
-                longitude: userLocation.longitude,
-              },
-            },
-          },
-        }),
-      },
-    });
-
-    const rawText = response.text;
-    const cleanedText = cleanJsonString(rawText);
-    const results: SearchResult[] = JSON.parse(cleanedText);
-
-    const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-    const sources: GroundingSource[] = groundingChunks
-      .map((chunk: any) => {
-        if (chunk.web) {
-          return { uri: chunk.web.uri, title: chunk.web.title };
-        }
-        if (chunk.maps) {
-          return { uri: chunk.maps.uri, title: chunk.maps.title };
-        }
-        return null;
-      })
-      .filter((source: GroundingSource | null): source is GroundingSource => source !== null && !!source.uri && !!source.title);
+  const results: SearchResult[] = lines.map(originalAddress => {
+    // Simple parsing logic to try and extract address components
+    // Expecting format roughly like: "123 Main St, City, State 12345"
     
-    const uniqueSources = Array.from(new Map(sources.map(s => [s.uri, s])).values());
+    // Remove any trailing periods
+    const cleanAddress = originalAddress.replace(/\.$/, '');
+    const parts = cleanAddress.split(',').map(p => p.trim());
 
-    return { results, sources: uniqueSources };
-  } catch (error) {
-    console.error("Error fetching address info:", error);
-    if (error instanceof SyntaxError) {
-      throw new Error("Failed to parse address data from the AI. The format might be incorrect.");
+    let streetAddress = '';
+    let city = '';
+    let state = '';
+    let zipCode = '';
+    let county = 'Mock County'; // Placeholder
+
+    if (parts.length >= 3) {
+        // Assuming: Street, City, State Zip
+        streetAddress = parts[0];
+        city = parts[1];
+        
+        const stateZipPart = parts[2];
+        const stateZipMatch = stateZipPart.match(/([A-Za-z\s]+)\s+(\d{5}(-\d{4})?)/);
+        
+        if (stateZipMatch) {
+            state = stateZipMatch[1].trim();
+            zipCode = stateZipMatch[2];
+        } else {
+            state = stateZipPart;
+            zipCode = 'N/A';
+        }
+    } else if (parts.length === 2) {
+        // Assuming: Street, City (State/Zip missing) or City, State
+        streetAddress = parts[0];
+        city = parts[1];
+        state = 'XX';
+        zipCode = 'N/A';
+    } else {
+        // Just treat the whole thing as street
+        streetAddress = parts[0];
+        city = 'Unknown';
+        state = 'XX';
+        zipCode = 'N/A';
     }
-    throw new Error("Could not retrieve address information. Please check the address(es) and try again.");
-  }
+
+    // Check if it looks vaguely valid (has some length)
+    if (originalAddress.length < 5) {
+         return {
+            originalAddress,
+            addressInfo: null,
+            error: "Address too short or invalid format."
+        };
+    }
+
+    return {
+        originalAddress,
+        addressInfo: {
+            streetAddress,
+            city,
+            state,
+            zipCode,
+            county: `${city} County (Simulated)`
+        }
+    };
+  });
+
+  // Return some mock sources
+  const sources: GroundingSource[] = [
+      { uri: "https://tools.usps.com/go/ZipLookupAction!input.action", title: "USPS ZIP Code Lookup (Simulation)" },
+      { uri: "https://www.google.com/maps", title: "Google Maps (Simulation)" }
+  ];
+
+  return { results, sources };
 };
