@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import type { SearchResult, UserLocation, GroundingSource } from './types';
-import { fetchAddressInfo } from './services/geminiService';
+import { fetchAddressInfo } from './services/addressService';
 import ResultsTable from './components/ResultCard'; // Renamed to ResultsTable, but keeping path for update
 import Spinner from './components/Spinner';
 import Icon from './components/Icon';
@@ -194,7 +194,7 @@ const App: React.FC = () => {
       )}
 
        <footer className="w-full max-w-7xl mx-auto text-center text-gray-500 text-sm mt-auto pt-8 pb-4">
-        Powered by Gemini & Google Maps
+        Offline Mode
       </footer>
     </div>
   );
