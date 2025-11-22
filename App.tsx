@@ -194,7 +194,7 @@ const App: React.FC = () => {
       )}
 
        <footer className="w-full max-w-7xl mx-auto text-center text-gray-500 text-sm mt-auto pt-8 pb-4">
-        Powered by Gemini & Google Maps
+        Powered by Local Mock Mode
       </footer>
     </div>
   );
